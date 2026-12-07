@@ -39,10 +39,11 @@ The harness:
   names, both tool names, required `path` arguments and sequential declarations
   are checked.
 - Supplies a disposable PATH-resolved `tmux` capability-query fixture and query
-  log for a recognized single-client Ghostty path with passthrough enabled. The
-  fixture also models passthrough off, an unknown client and a killed/timeout
-  query. It never queries/configures the active server. This tests capability
-  plumbing, not real terminal identity or passthrough; converters remain real.
+  log for recognized single-client Ghostty and Rex paths with passthrough enabled.
+  Both identities run with model blocking on and off. The fixture also models
+  passthrough off, an unknown client and a killed/timeout query. It never
+  queries/configures the active server. This tests capability plumbing, not real
+  terminal identity or passthrough; converters remain real.
 - Uses public `createAgentSession`, an in-memory `SessionManager`, isolated
   settings, and an offline mock of the public `modelRuntime` boundary. The mock
   returns one assistant response calling both viewers and one final response.
@@ -156,6 +157,42 @@ focused tests. [graphics-memory.md](graphics-memory.md) explains measurement
 scope and why estimates are not an eviction policy or a GPU memory measurement.
 
 ## Observations and remaining manual verification
+
+### Rex recognition validation (2026-12-07)
+
+- Portable `npm test`: **277 passed, 35 optional host skips, zero failures**.
+  The two added capability tests first failed against the original classifier,
+  then passed with explicit Rex recognition.
+- Installed Pi **1.8.0** offline SDK integration: **11 passed, zero failures**
+  using `node --test --test-skip-pattern='images.blockImages='
+  test/host-integration.mjs` with `PI_TEST_HOST_ROOT` set to the installed package
+  root and `PI_OFFLINE=1`. The filter omits the two existing combined image/PDF
+  scenarios because Poppler is unavailable on this host. The new dedicated Rex
+  image scenario still executes the actual tool, source-free reload/replay and
+  refresh with both model-blocking states, checking captured transport and no
+  extra messages/model calls. Isolated package installation/discovery and the
+  existing denial/safety cases run as well.
+- Full host-enabled `npm test` is **not green** on this host: 18 failures also
+  reproduce with the exact same failing test names in a temporary archive of
+  the unchanged baseline (`7ab54fb`). Older optional tests assume a nested
+  `node_modules/@earendil-works/pi-tui` layout absent from this Nix package;
+  PDF runtime mocks also lack Pi 1.8.0's `settleCredentialWrites`. This patch
+  does not change those unrelated harness assumptions.
+- A fresh read-only detector against the real attached Rex 1.0.1/tmux 3.8 path
+  returns supported with inherited passthrough `all`, without graphics or
+  changes to the active server/settings. This is not a pixel acknowledgement.
+- A separate temporary Rex tab runs fresh offline Pi 1.8.0 with only this
+  extension, ephemeral session/settings and a private tmux 3.8 server. Its
+  captured pane contains 720 image-placeholder cells for the owner's PNG and
+  reports native PNG preparation. The isolated environment preserves the
+  invoking terminal's existing `COLORTERM` hint; no native protocol is forced.
+  Passthrough is configured only on that private server. This is preparation/
+  terminal-cell evidence, not human-observed pixels or a full viewer check.
+
+Rex visual acceptance remains pending; see [capabilities.md](capabilities.md)
+for identity/library evidence and the experimental support boundary.
+
+### Earlier Ghostty verification
 
 Automated observation on Pi 1.0.3: the offline integration harness passed twelve
 checks (parent integration plus eleven subtests) against native Phases 1–4,

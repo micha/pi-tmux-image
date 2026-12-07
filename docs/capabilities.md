@@ -117,7 +117,7 @@ A supported result additionally contains:
 {
   pane: '%42', session: '$7', passthrough: 'on' /* or 'all' */,
   terminal: {
-    supported: true, family: 'ghostty' /* or 'kitty' */,
+    supported: true, family: 'ghostty' /* or 'kitty' or 'rex' */,
     source: 'client_termtype' /* or 'client_termname' */,
     version: '1.3.1' /* or null */, versionVerified: true /* or false */,
   },
@@ -179,17 +179,44 @@ classification tests. Recognition is exact/bounded, not substring matching:
   **`kitty(X.Y.Z)`**: versions must be >=0.28.0, when Kitty introduced Unicode
   placeholders. Kitty graphics generally existed earlier; that alone is not
   enough. Numeric prerelease/build suffixes are permitted after the version.
-- If `client_termtype` is **empty**, exact `xterm-ghostty` or `xterm-kitty`
-  `client_termname` is a fallback. A nonempty unknown/old type is authoritative
-  and is **not** overridden by a misleading recognized TERM string.
+- Reported `rex` or `rex X.Y.Z`: numeric versions must be >=1.0.0.
+  Rex recognition is experimental; see the evidence boundary below.
+- If `client_termtype` is **empty**, exact `xterm-ghostty`, `xterm-kitty` or
+  `xterm-rex` `client_termname` is a fallback. A nonempty unknown/old type is
+  authoritative and is **not** overridden by a misleading recognized TERM string.
 - Name-only identities assume current family support; they do not prove version,
   configured image-memory allowance or actual end-to-end display. A reported
   old version is always rejected. Unknown terminals, including WezTerm, Warp,
   iTerm2 and generic xterm, are not inferred to support placeholders from some
   other image protocol or Kitty-graphics support.
 
-The pane's TERM, inherited TERM_PROGRAM, KITTY_WINDOW_ID and
-GHOSTTY_RESOURCES_DIR are not outer-client evidence and are not consulted.
+### Experimental Rex recognition
+
+A read-only investigation on 2026-12-07 observed tmux 3.8 reporting the attached
+terminal as `client_termtype=rex 1.0.1`, `client_termname=xterm-256color`, with one
+attached client and inherited `allow-passthrough=all`. The extension previously
+rejected that identity before any source read or graphics preparation. Rex's
+[own documentation](https://www.superlogical.com/rex/docs/what-is-rex) confirms
+its libghostty core; the installed Rex 1.0.1 server binary also contains
+libghostty Kitty graphics and render-state image APIs.
+
+These establish identity/library evidence, **not** end-to-end Unicode-placeholder
+rendering. Rex has its own server, state transport and client renderer; its
+server terminal identity/version is not an independent verification of the
+connected app's renderer. The observed app reported Rex 1.0.0. The >=1.0 family
+boundary is an experimental compatibility assumption, not a claim that every
+Rex release/platform has passed visual tests. Name-only Rex identities carry the
+same explicit minimum-version warning as the other allowlisted terminals.
+
+Pure classifier and fake-tmux tests cover Rex identity, version precedence,
+passthrough and topology/policy denial. The optional SDK harness includes the
+observed Rex identity with both model-blocking states. Those capture streams,
+not pixels: initial display, scrolling, resizing, viewer zoom/pan and reconnect
+still require coordinated human verification. No Rex-specific force option,
+identity spoofing, environment hint, or relaxation of existing gates is added.
+
+The pane's TERM, inherited TERM_PROGRAM, KITTY_WINDOW_ID, GHOSTTY_RESOURCES_DIR
+and REX_* environment hints are not outer-client evidence and are not consulted.
 
 Only **one tmux layer** is supported. A reported `tmux`/`screen` client or
 multiplexer-shaped client TERM rejects as `nested-multiplexer`, and callers can
@@ -327,6 +354,7 @@ Consulted on 2026-10-23; no upstream implementation was copied:
 `test/capabilities.test.mjs` covers recognized/unknown/old clients, actual Kitty
 identity syntax, identity precedence/fallback, effective inherited option query
 arguments, visibility/zoom behavior, disabled/unknown/absent option, nested,
+Rex identity/version/TERM precedence and unchanged passthrough/topology gates,
 linked/multiple/control clients, public-settings adapter precedence and disabled
 provenance (including ignoring model blocking), Pi precedence gates, no subprocess
 in unsupported invocations, explicit public-policy sync checks, fresh `on`

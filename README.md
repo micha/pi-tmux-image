@@ -10,8 +10,10 @@ https://github.com/user-attachments/assets/30a2393a-9f01-4958-9c75-bd5237e9594e
 
 ## Setup
 
-Requires **interactive Pi inside tmux**, **Ghostty ≥1.0 or Kitty ≥0.28**,
+Requires **interactive Pi inside tmux**, **Ghostty ≥1.0, Kitty ≥0.28 or Rex ≥1.0**,
 truecolor and local images enabled. Use one tmux layer and one attached client.
+**Rex support is experimental:** recognition is enabled, but rendering and viewer
+behavior have not yet been visually verified.
 For PDFs, install **Poppler** with `pdfinfo` and `pdftoppm` on Pi's PATH.
 Leave Pi's `terminal.images` at its normal `auto`; forcing `kitty` is unsupported.
 

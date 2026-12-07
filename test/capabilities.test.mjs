@@ -63,6 +63,76 @@ test('primary client identity precedes TERM fallback, including actual Kitty XTV
   assert.equal(identifyPlaceholderTerminal('ghostty 1.3.1', 'screen-256color').reason, 'nested-multiplexer');
 });
 
+test('Rex identity is explicit, versioned and authoritative over TERM hints', () => {
+  for (const type of ['rex 1.0.0', 'rex 1.0.1', ' Rex 1.0.1 ', 'rex 1.0.1-dev.1', 'rex 1.0.1+build']) {
+    const result = identifyPlaceholderTerminal(type, 'xterm-256color');
+    assert.equal(result.supported, true, type);
+    assert.equal(result.family, 'rex');
+    assert.equal(result.source, 'client_termtype');
+    assert.equal(result.versionVerified, true);
+  }
+  assert.deepEqual(identifyPlaceholderTerminal('rex', 'xterm-256color'), {
+    supported: true, family: 'rex', source: 'client_termtype', version: null, versionVerified: false,
+  });
+  assert.deepEqual(identifyPlaceholderTerminal('', 'xterm-rex'), {
+    supported: true, family: 'rex', source: 'client_termname', version: null, versionVerified: false,
+  });
+  for (const name of ['xterm-rex', 'xterm-ghostty', 'xterm-kitty']) {
+    assert.equal(identifyPlaceholderTerminal('rex 0.9.9', name).reason, 'old-terminal');
+    assert.equal(identifyPlaceholderTerminal('unknown', name).reason, 'unknown-terminal');
+  }
+  for (const type of ['not-rex', 'rex-like 1.0.1', 'rex(1.0.1)', 'rex 1.0', 'rex 1.0.1 extra', 'rex 9007199254740992.0.0']) {
+    assert.equal(identifyPlaceholderTerminal(type, 'xterm-rex').supported, false, type);
+  }
+  assert.equal(identifyPlaceholderTerminal('rex 1.0.1', 'tmux-256color').reason, 'nested-multiplexer');
+  assert.equal(identifyPlaceholderTerminal('tmux 3.8', 'xterm-rex').reason, 'nested-multiplexer');
+});
+
+test('Rex uses the same passthrough, topology and host-policy gates as other terminals', async () => {
+  const clients = '/dev/pts/2\trex 1.0.1\txterm-256color\t0\n';
+  for (const passthrough of ['on', 'all']) {
+    const f = fixture({ clients, passthrough: `${passthrough}\n` });
+    const result = await new TmuxCapabilityDetector({ run: f.run }).probe(context);
+    assert.equal(result.supported, true);
+    assert.deepEqual(result.terminal, {
+      supported: true, family: 'rex', source: 'client_termtype', version: '1.0.1', versionVerified: true,
+    });
+    assert.deepEqual(result.warnings, []);
+    assert.equal(f.calls.length, 3);
+  }
+  for (const [overrides, code] of [
+    [{ passthrough: 'off\n' }, 'passthrough-disabled'],
+    [{ pane: '%42\t$7\t0\t0\t1\t0\n' }, 'pane-not-visible'],
+    [{ pane: '%42\t$7\t1\t0\t1\t1\n' }, 'linked-window'],
+    [{ clients: clients + '/dev/pts/3\trex 1.0.1\txterm-rex\t0\n' }, 'multiple-clients'],
+    [{ clients: 'control\trex 1.0.1\txterm-rex\t1\n' }, 'control-client'],
+  ]) {
+    const f = fixture({ clients, ...overrides });
+    const result = await new TmuxCapabilityDetector({ run: f.run }).probe(context);
+    assert.equal(result.supported, false);
+    assert.equal(result.code, code);
+  }
+  for (const identity of ['rex\txterm-256color', '\txterm-rex']) {
+    const f = fixture({ clients: `/dev/pts/2\t${identity}\t0\n` });
+    const result = await new TmuxCapabilityDetector({ run: f.run }).probe(context);
+    assert.equal(result.supported, true);
+    assert.equal(result.terminal.versionVerified, false);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0], /Rex \(>=1\.0\)/);
+  }
+  const f = fixture({ clients });
+  const detector = new TmuxCapabilityDetector({ run: f.run });
+  for (const [override, code] of [
+    [{ mode: 'rpc' }, 'non-interactive'],
+    [{ imagePolicy: false }, 'images-disabled'],
+    [{ hostCapabilities: { images: 'kitty', trueColor: true } }, 'host-native-conflict'],
+    [{ nested: true }, 'nested-multiplexer'],
+  ]) {
+    assert.equal((await detector.probe({ ...context, ...override })).code, code);
+  }
+  assert.equal(f.calls.length, 0);
+});
+
 test('PATH queries target the actual pane/session and resolve inherited on/all values', async () => {
   for (const passthrough of ['on', 'all']) {
     const f = fixture({ passthrough: `${passthrough}\n` });

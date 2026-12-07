@@ -69,21 +69,21 @@ export function identifyPlaceholderTerminal(termtype, termname) {
     return { supported: false, reason: 'nested-multiplexer' };
   }
   if (type) {
-    const match = /^(ghostty|kitty)(?:\s+(\d+)\.(\d+)\.(\d+)(?:[-+][a-z0-9.-]+)?)?$/.exec(type);
+    const match = /^(ghostty|kitty|rex)(?:\s+(\d+)\.(\d+)\.(\d+)(?:[-+][a-z0-9.-]+)?)?$/.exec(type);
     if (!match) return { supported: false, reason: 'unknown-terminal' };
     const [, family, major, minor, patch] = match;
     if (major !== undefined) {
       const version = [Number(major), Number(minor), Number(patch)];
       if (!version.every(Number.isSafeInteger)) return { supported: false, reason: 'unknown-terminal' };
       if ((family === 'kitty' && version[0] === 0 && version[1] < 28) ||
-          (family === 'ghostty' && version[0] < 1)) {
+          ((family === 'ghostty' || family === 'rex') && version[0] < 1)) {
         return { supported: false, reason: 'old-terminal', family, version: version.join('.') };
       }
       return { supported: true, family, source: 'client_termtype', version: version.join('.'), versionVerified: true };
     }
     return { supported: true, family, source: 'client_termtype', version: null, versionVerified: false };
   }
-  const family = name === 'xterm-ghostty' ? 'ghostty' : name === 'xterm-kitty' ? 'kitty' : null;
+  const family = name === 'xterm-ghostty' ? 'ghostty' : name === 'xterm-kitty' ? 'kitty' : name === 'xterm-rex' ? 'rex' : null;
   return family
     ? { supported: true, family, source: 'client_termname', version: null, versionVerified: false }
     : { supported: false, reason: 'unknown-terminal' };
@@ -210,10 +210,10 @@ export class TmuxCapabilityDetector {
       const terminal = identifyPlaceholderTerminal(termtype, termname);
       if (!terminal.supported) return denied(terminal.reason, terminal.reason === 'nested-multiplexer'
         ? 'The tmux client is another multiplexer; a single wrapper cannot establish nested passthrough.'
-        : 'The attached client is not a recognized current Ghostty/Kitty Unicode-placeholder terminal.', { pane, passthrough, terminal });
+        : 'The attached client is not a recognized current Ghostty/Kitty/Rex Unicode-placeholder terminal.', { pane, passthrough, terminal });
       return freeze({ supported: true, code: 'supported', message: 'Recognized single-layer tmux Unicode-placeholder path.',
         pane, session, passthrough, terminal,
-        warnings: terminal.versionVerified ? [] : ['Terminal name has no version: assumes current Ghostty (>=1.0) or Kitty (>=0.28); this is identification, not feature negotiation.'],
+        warnings: terminal.versionVerified ? [] : ['Terminal name has no version: assumes current Ghostty (>=1.0), Kitty (>=0.28) or Rex (>=1.0); this is identification, not feature negotiation.'],
         requiresVisiblePane: passthrough === 'on' });
     } catch (error) {
       const code = error.code === 'ENOENT' ? 'tmux-missing'

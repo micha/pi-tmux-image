@@ -323,7 +323,7 @@ async function verifyDeniedReplayRecovery(scratch, blockImages, scenario = { fix
   }
 }
 
-async function makeSession(scratch, blockImages, mode, restoredManager, policyOverrides = {}) {
+async function makeSession(scratch, blockImages, mode, restoredManager, policyOverrides = {}, toolCalls) {
   const cwd = join(scratch, "workspace");
   const agentDir = join(scratch, "agent");
   const settingsManager = host.SettingsManager.create(cwd, agentDir);
@@ -345,7 +345,7 @@ async function makeSession(scratch, blockImages, mode, restoredManager, policyOv
     assert.equal(tool.parameters.properties.path.type, "string");
     assert.ok(tool.parameters.required.includes("path"));
   }
-  const calls = [
+  const calls = toolCalls ?? [
     { type: "toolCall", id: "image-call", name: "tmux_show_image", arguments: { path: "image.png" } },
     { type: "toolCall", id: "pdf-call", name: "tmux_show_pdf", arguments: { path: "two-pages.pdf" } },
   ];
@@ -564,6 +564,54 @@ else { process.stderr.write("unexpected offline tmux query"); process.exitCode =
     for (const blocked of [true, false]) {
       await t.test(`images.blockImages=${blocked}`, async () => { t.diagnostic(JSON.stringify(await verifySession(scratch, blocked))); });
     }
+    await t.test("Rex image tool, source-free replay and refresh preserve both model policies", async () => {
+      for (const blocked of [true, false]) {
+        await writeTmuxFixture(scratch, { termtype: "rex 1.0.1", termname: "xterm-256color" });
+        await writeFile(join(scratch, "workspace", "image.png"), Buffer.from(png, "base64"));
+        const h = await makeSession(scratch, blocked, "tui", undefined, {}, [
+          { type: "toolCall", id: "rex-image", name: "tmux_show_image", arguments: { path: "image.png" } },
+        ]);
+        try {
+          await h.session.prompt("Run the image viewer, then finish.");
+          await h.session.waitForIdle();
+          assert.deepEqual(h.errors, []);
+          const result = h.session.messages.find((m) => m.role === "toolResult");
+          assert.ok(result && !result.isError, JSON.stringify(result));
+          const viewers = h.session.messages.filter((m) => m.role === "custom" && m.customType === "pi-tmux-image");
+          assert.equal(viewers.length, 1);
+          assert.equal(h.requests.length, 2);
+          assert.deepEqual(imageBlocks(h.requests[1].messages), blocked ? [] : imageBlocks(viewers));
+          assertCleanModelContent(h.requests);
+          const before = JSON.stringify(h.session.messages);
+          const theme = { fg: (_color, text) => text };
+          const component = h.extension.messageRenderers.get("pi-tmux-image")(viewers[0], { expanded: false }, theme);
+          await waitCells([component], 80);
+          assert.ok(h.writes.some((bytes) => bytes.includes("\x1bPtmux;")));
+          assert.equal(placements(h.writes).length, 1);
+          await rm(join(scratch, "workspace", "image.png"));
+          h.writes.length = 0;
+          await h.session.reload({ beforeSessionStart() {
+            h.settingsManager.applyOverrides({ images: { blockImages: blocked }, compaction: { enabled: false }, retry: { enabled: false }, cacheWarming: "off" });
+          } });
+          const loaded = h.loader.getExtensions();
+          assert.deepEqual(loaded.errors, []);
+          const replay = loaded.extensions[0].messageRenderers.get("pi-tmux-image")(viewers[0], { expanded: false }, theme);
+          await waitCells([replay], 80);
+          assert.ok(h.writes.join("").includes("a=t"), "Rex replay must upload from the stored snapshot");
+          h.writes.length = 0;
+          await h.session.prompt("/tmux-image refresh");
+          await waitCells([replay], 80);
+          assert.ok(h.writes.join("").includes("a=t"), "Rex refresh must reset residency");
+          assert.equal(JSON.stringify(h.session.messages), before);
+          assert.equal(h.requests.length, 2, "Rex replay/refresh must not start model work");
+          assert.deepEqual(imageBlocks(await h.session.agent.convertToLlm(h.session.messages)), blocked ? [] : imageBlocks(viewers));
+        } finally {
+          h.session.dispose();
+          for (const widget of h.widgets) widget.dispose?.();
+          await writeTmuxFixture(scratch);
+        }
+      }
+    });
     for (const mode of ["print", "json", "rpc"]) {
       await t.test(`${mode} rejects viewers with zero graphics`, async () => { await verifySession(scratch, true, mode); });
     }
