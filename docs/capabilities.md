@@ -329,6 +329,28 @@ These extension-specific recovery steps are implemented and exercised in the
 actual SDK harness; the standalone detector by itself still cannot recover a
 presentation or observe every reconnect.
 
+### Updating already-loaded helper modules
+
+A 2026-12-07 isolated probe against installed Pi 1.8.0 / Jiti 2.7.0 reproduced
+stale native ESM helpers during reload. A temporary TypeScript extension imported
+a copy of `src/capabilities.mjs` from the pre-Rex baseline (`7ab54fb`). After
+replacing that copy with the Rex-aware source and changing a marker in the
+TypeScript entry, the public `DefaultResourceLoader.reload()` path loaded the
+new entry marker but still classified `rex 1.0.1` as `unknown-terminal`. A fresh
+Node process over the same files classified Rex as supported. The same result
+occurred with static Jiti and the bundled loader's `moduleCache: false` /
+`tryNative: false` options. The probe made no model requests, graphics writes,
+active-session reloads or user configuration changes; its copied sources were
+removed afterward.
+
+`AgentSession.reload()` calls that resource-loader path, but clearing Pi's
+extension-factory cache does not evict Node's native ESM cache. Thus a reload can
+refresh the TypeScript entry/runtime while retaining the old capability helper.
+Restart/resume is required to reliably activate this update in a process that
+already imported the old helper. This extends the earlier Pi 1.0.3 observation
+in [pdf-blank-recovery.md](pdf-blank-recovery.md); it does not mean first installs
+or all extension edits require restarting. No cache-busting workaround is added.
+
 ## Primary evidence and verification
 
 Consulted on 2026-10-23; no upstream implementation was copied:
