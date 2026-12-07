@@ -211,9 +211,13 @@ same explicit minimum-version warning as the other allowlisted terminals.
 Pure classifier and fake-tmux tests cover Rex identity, version precedence,
 passthrough and topology/policy denial. The optional SDK harness includes the
 observed Rex identity with both model-blocking states. Those capture streams,
-not pixels: initial display, scrolling, resizing, viewer zoom/pan and reconnect
-still require coordinated human verification. No Rex-specific force option,
-identity spoofing, environment hint, or relaxation of existing gates is added.
+not pixels. Separately, the owner confirmed initial inline PNG display after
+opening the temporary Rex test tab: “ah i see it. i can see the chart”. That
+fresh offline Pi 1.8.0 process used a private tmux 3.8 server and the observed
+Rex server 1.0.1 / Mac app 1.0.0 path, with `terminal.images: auto` and model
+images blocked. Scrolling, resizing, viewer zoom/pan and reconnect still require
+coordinated human verification. No Rex-specific force option, identity spoofing,
+environment hint, or relaxation of existing gates is added.
 
 The pane's TERM, inherited TERM_PROGRAM, KITTY_WINDOW_ID, GHOSTTY_RESOURCES_DIR
 and REX_* environment hints are not outer-client evidence and are not consulted.

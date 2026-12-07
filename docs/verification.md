@@ -186,11 +186,18 @@ scope and why estimates are not an eviction policy or a GPU memory measurement.
   captured pane contains 720 image-placeholder cells for the owner's PNG and
   reports native PNG preparation. The isolated environment preserves the
   invoking terminal's existing `COLORTERM` hint; no native protocol is forced.
-  Passthrough is configured only on that private server. This is preparation/
-  terminal-cell evidence, not human-observed pixels or a full viewer check.
+  Passthrough is configured only on that private server. The capture itself is
+  preparation/terminal-cell evidence, not a pixel acknowledgement.
+- **Owner-observed initial inline display:** after the test's Rex window was
+  renamed and selected (its pane had initially been labelled instead), the owner
+  confirmed: “ah i see it. i can see the chart”. This establishes visible PNG
+  rendering on Rex server 1.0.1 / Mac app 1.0.0, tmux 3.8 and Pi 1.8.0 in regular
+  mode, with automatic native image policy and model images blocked. No model
+  request or reload of the original active Pi process was needed.
 
-Rex visual acceptance remains pending; see [capabilities.md](capabilities.md)
-for identity/library evidence and the experimental support boundary.
+Scrolling, resizing, viewer controls, PDF display and reconnect remain visually
+unverified on Rex. See [capabilities.md](capabilities.md) for the experimental
+support boundary; the initial display confirmation is not a full matrix pass.
 
 ### Earlier Ghostty verification
 
